@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Trash2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Trash2, AlertCircle, ChevronLeft, ChevronRight, Edit2 } from 'lucide-react';
 
 const TaskTemplateSection = () => {
   const { api } = useAuth();
@@ -8,6 +8,7 @@ const TaskTemplateSection = () => {
   const [newTemplate, setNewTemplate] = useState({ title: '', description: '', criticality: 'Medium' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [editingId, setEditingId] = useState(null);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -37,15 +38,35 @@ const TaskTemplateSection = () => {
     setLoading(true);
     setError('');
     try {
-      await api.post('/admin/templates', newTemplate);
+      if (editingId) {
+        await api.put(`/admin/templates/${editingId}`, newTemplate);
+        setEditingId(null);
+      } else {
+        await api.post('/admin/templates', newTemplate);
+      }
       setNewTemplate({ title: '', description: '', criticality: 'Medium' });
       fetchTemplates();
     } catch (err) {
-      setError('Failed to create template');
+      setError(editingId ? 'Failed to update template' : 'Failed to create template');
       console.error(err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleEdit = (template) => {
+    setNewTemplate({
+      title: template.title,
+      description: template.description || '',
+      criticality: template.criticality || 'Medium'
+    });
+    setEditingId(template.id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCancelEdit = () => {
+    setNewTemplate({ title: '', description: '', criticality: 'Medium' });
+    setEditingId(null);
   };
 
   const handleDelete = async (id) => {
@@ -110,19 +131,28 @@ const TaskTemplateSection = () => {
                 <option value="Critical">Critical</option>
               </select>
             </div>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 flex gap-2">
               <button 
                 type="submit" 
                 className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50"
                 disabled={loading}
               >
-                {loading ? 'Creating...' : (
+                {loading ? (editingId ? 'Updating...' : 'Creating...') : (
                   <>
                     <Plus className="h-4 w-4 mr-1" />
-                    Create
+                    {editingId ? 'Update' : 'Create'}
                   </>
                 )}
               </button>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="inline-flex justify-center items-center px-4 py-2 border border-slate-300 text-sm font-medium rounded-md shadow-sm text-slate-700 bg-white hover:bg-slate-50 focus:outline-none"
+                >
+                  Cancel
+                </button>
+              )}
             </div>
           </div>
           {error && (
@@ -160,6 +190,12 @@ const TaskTemplateSection = () => {
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <button 
+                      onClick={() => handleEdit(template)}
+                      className="text-blue-600 hover:text-blue-900 mr-3"
+                    >
+                      <Edit2 className="h-5 w-5" />
+                    </button>
                     <button 
                       onClick={() => handleDelete(template.id)}
                       className="text-red-600 hover:text-red-900"

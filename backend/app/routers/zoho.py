@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends, Body
+from fastapi import APIRouter, HTTPException, Depends, Body, BackgroundTasks
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from typing import List
@@ -11,6 +11,7 @@ from ..database import get_db
 from ..models import ZohoTenant, ZohoCustomer, Project, Usecase, PlanProfileMapping, ThingsboardProfile, User
 from .. import schemas
 from .. import thingsboard
+from .. import email_utils
 
 # Load environment variables
 env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env")
@@ -385,6 +386,7 @@ def get_stored_zoho_tenants(include_provisioned: bool = False, db: Session = Dep
 @router.post("/provision/{subscription_id}")
 def provision_zoho_tenant(
     subscription_id: str, 
+    background_tasks: BackgroundTasks,
     technical_manager_id: int = Body(None, embed=True),
     db: Session = Depends(get_db)
 ):
@@ -393,7 +395,8 @@ def provision_zoho_tenant(
     Determine Use Case by looking at Zoho Prefix in Plan Code.
     Determine Plan/Profile from Plan Profile Mapping.
     Create Thingsboard Tenant and Tenant Admin.
-    Create Project in local DB with Technical Manager assigned.
+    Create Project in local DB (Technical Manager is optional).
+    Send Email to Customer.
     """
     # 1. Fetch Zoho Tenant
     zoho_tenant = db.query(ZohoTenant).filter(ZohoTenant.subscription_id == subscription_id).first()
@@ -455,7 +458,26 @@ def provision_zoho_tenant(
     last_name = zoho_tenant.customer_name
     admin_email = zoho_tenant.email
     
-    admin_user = thingsboard.create_tenant_admin(tb_token, tenant_id, admin_email, first_name, last_name)
+    # Don't send activation mail automatically, we will send it manually
+    admin_user = thingsboard.create_tenant_admin(tb_token, tenant_id, admin_email, first_name, last_name, send_activation_mail=False)
+    
+    if not admin_user:
+        print(f"Warning: Failed to create Tenant Admin {admin_email}. Checking if user already exists in tenant...")
+        # Fallback: Check if user exists in the tenant
+        try:
+            tenant_users = thingsboard.get_tenant_users(tb_token, tenant_id)
+            for u in tenant_users:
+                if u.get('email') == admin_email:
+                    admin_user = u
+                    print(f"Found existing user: {admin_user['id']['id']}")
+                    break
+        except Exception as e:
+            print(f"Error searching for existing user: {e}")
+
+    activation_link = None
+    if admin_user:
+        admin_user_id = admin_user['id']['id']
+        activation_link = thingsboard.get_activation_link(tb_token, admin_user_id)
     
     # 6. Create Project in Local DB
     # Check if project already exists
@@ -479,8 +501,48 @@ def provision_zoho_tenant(
     zoho_tenant.is_provisioned = True
     db.commit()
 
+    # 8. Send Email to Technical Manager (Internal Process)
+    subject = f"Activation Details for New Tenant: {zoho_tenant.customer_name}"
+    host_ip = email_utils.get_host_ip()
+    dashboard_url = f"http://{host_ip}:8090"
+    
+    activation_msg = ""
+    if activation_link:
+        activation_msg = f'<li><b>Activation Link:</b> <a href="{activation_link}">Click here to set password</a></li>'
+    else:
+        activation_msg = '<li><b>Activation Link:</b> Not available. (User creation failed or link fetch error. Check server logs.)</li>'
+
+    body = f"""
+    <html>
+        <body>
+            <h2>New Tenant Provisioned</h2>
+            <p><b>Customer Name:</b> {zoho_tenant.customer_name}</p>
+            <p><b>Plan:</b> {zoho_tenant.plan_name}</p>
+            <p><b>Tenant Admin Email:</b> {admin_email}</p>
+            <br>
+            <p>Please use the following link to activate the Tenant Admin account and set the password:</p>
+            <ul>
+                <li><b>Dashboard URL:</b> <a href="{dashboard_url}">{dashboard_url}</a></li>
+                {activation_msg}
+            </ul>
+            <br>
+            <p>This is an internal notification. The customer has NOT been emailed.</p>
+        </body>
+    </html>
+    """
+    
+    recipients = []
+    # Only send to Technical Manager
+    if technical_manager_id:
+        tm = db.query(User).filter(User.id == technical_manager_id).first()
+        if tm and tm.email:
+            recipients.append(tm.email)
+            
+    if recipients:
+        background_tasks.add_task(email_utils.send_email, recipients, subject, body)
+
     return {
-        "message": "Tenant provisioned successfully",
+        "message": "Tenant provisioned successfully. Activation email sent to Technical Manager.",
         "tenant_id": tenant_id,
         "tenant_name": tenant_title,
         "profile_id": selected_profile_id,

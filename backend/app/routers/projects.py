@@ -61,6 +61,31 @@ def read_project(
         raise HTTPException(status_code=404, detail="Project not found")
     return project
 
+@router.put("/{project_id}", response_model=schemas.Project)
+def update_project(
+    project_id: int,
+    project_update: schemas.ProjectUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_role(["admin", "project_manager"]))
+):
+    db_project = db.query(models.Project).filter(models.Project.id == project_id).first()
+    if not db_project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # If updating technical manager, verify existence
+    if project_update.technical_manager_id:
+        tm = db.query(models.User).filter(models.User.id == project_update.technical_manager_id).first()
+        if not tm:
+            raise HTTPException(status_code=404, detail="Technical Manager not found")
+            
+    update_data = project_update.dict(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(db_project, key, value)
+    
+    db.commit()
+    db.refresh(db_project)
+    return db_project
+
 @router.put("/{project_id}/assign/{user_id}", response_model=schemas.Project)
 def assign_project(
     project_id: int,

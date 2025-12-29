@@ -139,6 +139,25 @@ def delete_usecase(
     db.commit()
     return {"message": "Usecase deleted successfully"}
 
+@router.put("/usecases/{usecase_id}", response_model=schemas.Usecase)
+def update_usecase(
+    usecase_id: int,
+    usecase_update: schemas.UsecaseUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_role(["admin", "project_manager"]))
+):
+    db_usecase = db.query(models.Usecase).filter(models.Usecase.id == usecase_id).first()
+    if not db_usecase:
+        raise HTTPException(status_code=404, detail="Usecase not found")
+    
+    update_data = usecase_update.dict(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(db_usecase, key, value)
+    
+    db.commit()
+    db.refresh(db_usecase)
+    return db_usecase
+
 @router.post("/templates", response_model=schemas.TaskTemplate)
 def create_template(
     template: schemas.TaskTemplateCreate, 
@@ -178,6 +197,25 @@ def delete_template(
     db.delete(template)
     db.commit()
     return {"message": "Template deleted"}
+
+@router.put("/templates/{template_id}", response_model=schemas.TaskTemplate)
+def update_template(
+    template_id: int,
+    template_update: schemas.TaskTemplateUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_role(["technical_manager", "admin"]))
+):
+    db_template = db.query(models.TaskTemplate).filter(models.TaskTemplate.id == template_id).first()
+    if not db_template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    
+    update_data = template_update.dict(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(db_template, key, value)
+    
+    db.commit()
+    db.refresh(db_template)
+    return db_template
 
 # --- Plan Profile Mappings ---
 
@@ -220,6 +258,30 @@ def delete_plan_mapping(
     db.delete(mapping)
     db.commit()
     return {"message": "Mapping deleted successfully"}
+
+@router.put("/plan-mappings/{mapping_id}", response_model=schemas.PlanProfileMapping)
+def update_plan_mapping(
+    mapping_id: int,
+    mapping_update: schemas.PlanProfileMappingUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_role(["admin"]))
+):
+    db_mapping = db.query(models.PlanProfileMapping).filter(models.PlanProfileMapping.id == mapping_id).first()
+    if not db_mapping:
+        raise HTTPException(status_code=404, detail="Mapping not found")
+    
+    update_data = mapping_update.dict(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(db_mapping, key, value)
+    
+    try:
+        db.commit()
+        db.refresh(db_mapping)
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Update failed, possibly duplicate mapping")
+        
+    return db_mapping
 
 # --- Thingsboard Profiles ---
 

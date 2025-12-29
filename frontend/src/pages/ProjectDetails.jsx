@@ -82,6 +82,27 @@ const ProjectDetails = () => {
     }
   };
 
+  const handleAssignAllTemplates = async () => {
+    if (!window.confirm(`Are you sure you want to assign all ${templates.length} templates as tasks?`)) return;
+    
+    let successCount = 0;
+    for (const template of templates) {
+      try {
+        await api.post(`/projects/${id}/tasks/`, {
+          title: template.title,
+          description: template.description,
+          criticality: template.criticality || 'Medium'
+        });
+        successCount++;
+      } catch (err) {
+        console.error(`Failed to assign template ${template.title}`, err);
+      }
+    }
+    
+    setMessage({ type: 'success', text: `Successfully assigned ${successCount} tasks.` });
+    fetchProjectDetails();
+  };
+
   const handleStatusChange = (taskId, newStatus) => {
     const task = project?.tasks?.find(t => t.id === taskId);
     const taskTitle = task ? task.title : 'this task';
@@ -196,15 +217,9 @@ const ProjectDetails = () => {
   return (
     <div className="w-full">
       <div className="mb-6">
-        {user.role === 'technical_manager' ? (
           <Link to="/" className="inline-flex items-center text-sm text-slate-500 hover:text-primary mb-4">
             <ArrowLeft className="h-4 w-4 mr-1" /> Back to Dashboard
           </Link>
-        ) : user.role !== 'user' && (
-          <Link to="/" className="inline-flex items-center text-sm text-slate-500 hover:text-primary mb-4">
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back to Dashboard
-          </Link>
-        )}
         
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -222,13 +237,21 @@ const ProjectDetails = () => {
           </div>
           
           {canEditTask && (
-            <button 
-              onClick={() => setShowAddTaskModal(true)}
-              className="inline-flex items-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <Plus className="-ml-0.5 mr-1.5 h-5 w-5" aria-hidden="true" />
-              Add Task
-            </button>
+            <div className="flex gap-2">
+              <button 
+                onClick={handleAssignAllTemplates}
+                className="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
+              >
+                Assign All Templates
+              </button>
+              <button 
+                onClick={() => setShowAddTaskModal(true)}
+                className="inline-flex items-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Plus className="-ml-0.5 mr-1.5 h-5 w-5" aria-hidden="true" />
+                Add Task
+              </button>
+            </div>
           )}
         </div>
       </div>

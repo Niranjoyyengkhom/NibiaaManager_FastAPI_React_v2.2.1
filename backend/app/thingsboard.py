@@ -226,11 +226,11 @@ def update_tenant(token, tenant_id, title, profile_id):
         print(f"Error updating tenant: {e}")
     return None
 
-def create_tenant_admin(token, tenant_id, email, first_name, last_name):
-    return create_user(token, email, first_name, last_name, "TENANT_ADMIN", tenant_id=tenant_id)
+def create_tenant_admin(token, tenant_id, email, first_name, last_name, send_activation_mail=True):
+    return create_user(token, email, first_name, last_name, "TENANT_ADMIN", tenant_id=tenant_id, send_activation_mail=send_activation_mail)
 
-def create_user(token, email, first_name, last_name, authority, tenant_id=None, customer_id=None):
-    url = f"{BASE_URL}/api/user?sendActivationMail=true"
+def create_user(token, email, first_name, last_name, authority, tenant_id=None, customer_id=None, send_activation_mail=True):
+    url = f"{BASE_URL}/api/user?sendActivationMail={str(send_activation_mail).lower()}"
     payload = {
         "email": email,
         "authority": authority,
@@ -249,9 +249,21 @@ def create_user(token, email, first_name, last_name, authority, tenant_id=None, 
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to create user: {response.text}")
+            print(f"Failed to create user: {response.status_code} - {response.text}")
     except Exception as e:
         print(f"Exception creating user: {e}")
+    return None
+
+def get_activation_link(token, user_id):
+    url = f"{BASE_URL}/api/user/{user_id}/activationLink"
+    try:
+        response = requests.get(url, headers=get_headers(token))
+        if response.status_code == 200:
+            return response.text
+        else:
+            print(f"Failed to get activation link: {response.status_code} - {response.text}")
+    except Exception as e:
+        print(f"Error fetching activation link: {e}")
     return None
 
 def toggle_user_credentials(token, user_id, enabled):

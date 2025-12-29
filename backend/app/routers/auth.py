@@ -64,7 +64,7 @@ async def create_user(
     elif user.role:
         roles_to_assign = [r.strip() for r in user.role.split(',')]
     else:
-        roles_to_assign = ["user"]
+        roles_to_assign = ["technical_manager"]
 
     # Role Restriction
     if "co_admin" in current_user.roles and "admin" in roles_to_assign:

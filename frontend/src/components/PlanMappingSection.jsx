@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Trash2, AlertCircle, Edit2 } from 'lucide-react';
 
 const PlanMappingSection = () => {
     const { api } = useAuth();
@@ -9,6 +9,7 @@ const PlanMappingSection = () => {
     const [newMapping, setNewMapping] = useState({ zoho_plan_keyword: '', tb_profile_name: '' });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [editingId, setEditingId] = useState(null);
 
     useEffect(() => {
         fetchMappings();
@@ -26,7 +27,7 @@ const PlanMappingSection = () => {
 
     const fetchProfiles = async () => {
         try {
-            const res = await api.get('/admin/tb-profiles');
+            const res = await api.get('/tb/profiles');
             setProfiles(res.data);
         } catch (err) {
             console.error("Failed to fetch profiles", err);
@@ -37,12 +38,31 @@ const PlanMappingSection = () => {
         e.preventDefault();
         setError('');
         try {
-            await api.post('/admin/plan-mappings', newMapping);
+            if (editingId) {
+                await api.put(`/admin/plan-mappings/${editingId}`, newMapping);
+                setEditingId(null);
+            } else {
+                await api.post('/admin/plan-mappings', newMapping);
+            }
             setNewMapping({ zoho_plan_keyword: '', tb_profile_name: '' });
             fetchMappings();
         } catch (err) {
-            setError('Failed to create mapping. It might already exist.');
+            setError(editingId ? 'Failed to update mapping' : 'Failed to create mapping. It might already exist.');
         }
+    };
+
+    const handleEdit = (mapping) => {
+        setNewMapping({
+            zoho_plan_keyword: mapping.zoho_plan_keyword,
+            tb_profile_name: mapping.tb_profile_name
+        });
+        setEditingId(mapping.id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleCancelEdit = () => {
+        setNewMapping({ zoho_plan_keyword: '', tb_profile_name: '' });
+        setEditingId(null);
     };
 
     const handleDelete = async (id) => {
@@ -97,18 +117,29 @@ const PlanMappingSection = () => {
                         >
                             <option value="">Select TB Profile</option>
                             {profiles.map(p => (
-                                <option key={p.id} value={p.name}>{p.name}</option>
+                                <option key={p.id?.id || p.id} value={p.name}>{p.name}</option>
                             ))}
                         </select>
                     </div>
                     <div className="sm:col-span-2">
-                        <button 
-                            type="submit" 
-                            className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
-                        >
-                            <Plus className="h-4 w-4 mr-1" />
-                            Add
-                        </button>
+                        <div className="flex gap-2">
+                            <button 
+                                type="submit" 
+                                className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
+                            >
+                                <Plus className="h-4 w-4 mr-1" />
+                                {editingId ? 'Update' : 'Add'}
+                            </button>
+                            {editingId && (
+                                <button
+                                    type="button"
+                                    onClick={handleCancelEdit}
+                                    className="inline-flex justify-center items-center px-4 py-2 border border-slate-300 text-sm font-medium rounded-md shadow-sm text-slate-700 bg-white hover:bg-slate-50 focus:outline-none"
+                                >
+                                    Cancel
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </form>
 
@@ -127,6 +158,12 @@ const PlanMappingSection = () => {
                                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">{m.zoho_plan_keyword}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">{m.tb_profile_name}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
+                                        <button 
+                                            onClick={() => handleEdit(m)}
+                                            className="text-blue-600 hover:text-blue-900 mr-3"
+                                        >
+                                            <Edit2 className="h-5 w-5" />
+                                        </button>
                                         <button 
                                             onClick={() => handleDelete(m.id)}
                                             className="text-red-600 hover:text-red-900"

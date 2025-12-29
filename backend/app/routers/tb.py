@@ -76,7 +76,7 @@ def logout_tb(token: str = Depends(get_tb_token)):
 def get_tenants(
     token: str = Depends(get_tb_token), 
     db: Session = Depends(database.get_db),
-    current_user: models.User = Depends(auth.require_role(["project_manager", "technical_manager"]))
+    current_user: models.User = Depends(auth.require_role(["admin", "co_admin", "project_manager", "technical_manager"]))
 ):
     all_tenants_tb = thingsboard.list_tenants(token)
     
@@ -138,25 +138,25 @@ def get_tenants(
         system_tenants = [t for t in system_tenants if t['id']['id'] in allowed_ids]
 
     # If user is admin, project_manager, or technical_manager, return all system tenants
-    if current_user.role in ["admin", "project_manager", "technical_manager"]:
+    if current_user.role in ["admin", "co_admin", "project_manager", "technical_manager"]:
         return system_tenants
         
     return []
 
 @router.get("/profiles")
-def get_profiles(token: str = Depends(get_tb_token), current_user: models.User = Depends(auth.require_role(["project_manager", "technical_manager"]))):
+def get_profiles(token: str = Depends(get_tb_token), current_user: models.User = Depends(auth.require_role(["admin", "co_admin", "project_manager", "technical_manager"]))):
     return thingsboard.get_tenant_profiles(token)
 
 @router.post("/users")
 def create_tb_user(
     user: schemas.TBUserCreate, 
     token: str = Depends(get_tb_token), 
-    current_user: models.User = Depends(auth.require_role(["admin", "project_manager", "technical_manager"]))
+    current_user: models.User = Depends(auth.require_role(["admin", "co_admin", "project_manager", "technical_manager"]))
 ):
     # Permission Check based on Authority
     if user.authority == "TENANT_ADMIN":
         # Only Admin and Project Manager can create Tenant Admins
-        if current_user.role not in ["admin", "project_manager"]:
+        if current_user.role not in ["admin", "co_admin", "project_manager"]:
              raise HTTPException(status_code=403, detail="Only Admins and Project Managers can invite Tenant Admins")
 
     new_user = thingsboard.create_user(
@@ -378,7 +378,7 @@ def create_profile(
     name: str = Body(..., embed=True),
     description: Optional[str] = Body(None, embed=True),
     token: str = Depends(get_tb_token),
-    current_user: models.User = Depends(auth.require_role(["technical_manager"]))
+    current_user: models.User = Depends(auth.require_role(["admin", "co_admin", "technical_manager"]))
 ):
     profile = thingsboard.create_tenant_profile(token, name, description)
     if not profile:

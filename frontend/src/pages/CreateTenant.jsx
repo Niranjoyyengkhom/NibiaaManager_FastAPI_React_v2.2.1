@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const CreateTenant = () => {
   const { api, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [formData, setFormData] = useState({
     title: '',
     use_case: '',
@@ -41,6 +42,82 @@ const CreateTenant = () => {
     fetchExistingTenants();
     fetchPlanMappings();
   }, []);
+
+  // Handle pre-filled data from Zoho Subscriptions
+  useEffect(() => {
+    if (location.state && location.state.zohoSubscription && profiles.length > 0 && usecases.length > 0) {
+      const sub = location.state.zohoSubscription;
+      
+      // Reuse the logic from handleZohoTenantChange but with the subscription object directly
+      // Map Plan Code to UseCase
+      let usecase = 'Unknown Use Case';
+      if (sub.plan_code) {
+        if (sub.plan_code.includes('WMS')) {
+          usecase = 'Workforce Management System';
+        } else if (sub.plan_code.includes('ETS')) {
+          usecase = 'Equipment Tracking System';
+        }
+      }
+      if (usecase === 'Unknown Use Case' && sub.plan_code && sub.plan_code.length >= 3) {
+        const prefix = sub.plan_code.substring(0, 3);
+        const matchingUsecase = usecases.find(u => u.zoho_prefix === prefix);
+        if (matchingUsecase) {
+          usecase = matchingUsecase.name;
+        }
+      }
+
+      // Map Plan Name to Profile
+      let targetProfileName = null;
+      if (sub.plan_name || sub.plan_code) {
+        const planName = (sub.plan_name || '').toLowerCase();
+        const planCode = (sub.plan_code || '').toLowerCase();
+        for (const mapping of planMappings) {
+          const keyword = (mapping.zoho_plan_keyword || '').toLowerCase();
+          if ((planName && planName.includes(keyword)) || (planCode && planCode.includes(keyword))) {
+            targetProfileName = mapping.tb_profile_name;
+            break;
+          }
+        }
+      }
+      
+      // Fallback Profile Logic
+      if (!targetProfileName && sub.plan_name) {
+        const planNameLower = sub.plan_name.toLowerCase();
+        if (planNameLower.includes('basic') || planNameLower.includes('free')) targetProfileName = 'Basic';
+        else if (planNameLower.includes('standard') || planNameLower.includes('pro')) targetProfileName = 'Standard';
+        else if (planNameLower.includes('premium') || planNameLower.includes('enterprise')) targetProfileName = 'Premium';
+      }
+
+      let matchingProfile = null;
+      if (targetProfileName) {
+        matchingProfile = profiles.find(p => p.name === targetProfileName);
+      }
+      if (!matchingProfile && sub.plan_name) {
+         matchingProfile = profiles.find(p => p.name.toLowerCase().includes(sub.plan_name.toLowerCase()));
+      }
+      const profileId = matchingProfile ? matchingProfile.id.id : (profiles.length > 0 ? profiles[0].id.id : '');
+
+      // Find the stored Zoho Tenant ID if possible
+      let storedTenantId = '';
+      if (zohoTenants.length > 0) {
+         const matchingStoredTenant = zohoTenants.find(zt => zt.subscription_id === sub.subscription_id);
+         if (matchingStoredTenant) {
+            storedTenantId = matchingStoredTenant.id;
+         }
+      }
+
+      setFormData(prev => ({
+          ...prev,
+          title: sub.customer_name || '',
+          use_case: usecase,
+          profile_id: profileId,
+          customer_email: sub.email || '',
+          last_name: `${sub.customer_name || ''} ${sub.plan_code || ''}`.trim(),
+          zoho_plan_details: `${sub.plan_name || 'N/A'} (${sub.plan_code || 'N/A'})`,
+          zoho_tenant_id: storedTenantId
+      }));
+    }
+  }, [location.state, profiles, usecases, planMappings, zohoTenants]);
 
   useEffect(() => {
     // Generate Admin Email dynamically
@@ -152,48 +229,66 @@ const CreateTenant = () => {
     const selectedId = e.target.value;
     if (!selectedId) return;
 
-    const selectedZohoTenant = zohoTenants.find(zt => zt.id === parseInt(selectedId));
+    // Use loose comparison or string conversion to ensure match
+    const selectedZohoTenant = zohoTenants.find(zt => String(zt.id) === String(selectedId));
+    
     if (selectedZohoTenant) {
-      // Map Plan Code to UseCase using dynamic mapping from backend
-      let usecase = 'Unknown Use Case';
+      // --- Use Case Mapping Logic ---
+      // Requirement: Initial Three or Four Character before '-' in Plan Code maps to Use Case Prefix
+      let usecase = '';
+      const pCode = (selectedZohoTenant.plan_code || '').toUpperCase();
       
-      // 1. Try WMS/ETS logic first (common patterns)
-      if (selectedZohoTenant.plan_code) {
-        if (selectedZohoTenant.plan_code.includes('WMS')) {
-          usecase = 'Workforce Management System';
-        } else if (selectedZohoTenant.plan_code.includes('ETS')) {
-          usecase = 'Equipment Tracking System';
-        }
+      if (pCode) {
+          // Extract prefix (everything before the first hyphen)
+          const prefix = pCode.split('-')[0].trim(); 
+          
+          if (prefix && usecases.length > 0) {
+              // Find usecase where zoho_prefix matches the extracted prefix
+              const matchingUsecase = usecases.find(u => 
+                  u.zoho_prefix && u.zoho_prefix.trim().toUpperCase() === prefix
+              );
+              
+              if (matchingUsecase) {
+                  usecase = matchingUsecase.name;
+              }
+          }
+      }
+      
+      // Fallback: If no prefix match found, try to match by name if possible (legacy support)
+      if (!usecase) {
+          const pName = (selectedZohoTenant.plan_name || '').toUpperCase();
+          // Only set if the specific Use Case Name exists in the loaded list
+          if (pCode.includes('WMS') || pName.includes('WORKFORCE')) {
+             const wms = usecases.find(u => u.name === 'Workforce Management System');
+             if (wms) usecase = wms.name;
+          } else if (pCode.includes('ETS') || pName.includes('EQUIPMENT')) {
+             const ets = usecases.find(u => u.name === 'Equipment Tracking System');
+             if (ets) usecase = ets.name;
+          }
       }
 
-      // 2. Try prefix matching if not found
-      if (usecase === 'Unknown Use Case' && selectedZohoTenant.plan_code && selectedZohoTenant.plan_code.length >= 3) {
-        const prefix = selectedZohoTenant.plan_code.substring(0, 3);
-        const matchingUsecase = usecases.find(u => u.zoho_prefix === prefix);
-        if (matchingUsecase) {
-          usecase = matchingUsecase.name;
-        }
-      }
-
-      // Map Plan Name to Profile
+      // --- Profile Mapping Logic ---
+      // Requirement: Name Present in Plan name in Zoho tenant maps to TB Profile via mapping table
       let targetProfileName = null;
       
-      // 1. Try to find a match using Plan Mappings from backend
       if (selectedZohoTenant.plan_name || selectedZohoTenant.plan_code) {
         const planName = (selectedZohoTenant.plan_name || '').toLowerCase();
         const planCode = (selectedZohoTenant.plan_code || '').toLowerCase();
         
-        for (const mapping of planMappings) {
-          const keyword = (mapping.zoho_plan_keyword || '').toLowerCase();
-          if ((planName && planName.includes(keyword)) || 
-              (planCode && planCode.includes(keyword))) {
-            targetProfileName = mapping.tb_profile_name;
-            break;
+        if (planMappings && planMappings.length > 0) {
+          for (const mapping of planMappings) {
+            const keyword = (mapping.zoho_plan_keyword || '').toLowerCase();
+            // Check if keyword is in plan name OR plan code
+            if (keyword && ((planName && planName.includes(keyword)) || 
+                (planCode && planCode.includes(keyword)))) {
+              targetProfileName = mapping.tb_profile_name;
+              break;
+            }
           }
         }
       }
 
-      // 2. Fallback to hardcoded logic if no mapping found
+      // Fallback to hardcoded logic if no mapping found (Safety net)
       if (!targetProfileName && selectedZohoTenant.plan_name) {
         const planNameLower = selectedZohoTenant.plan_name.toLowerCase();
         if (planNameLower.includes('basic') || planNameLower.includes('free') || planNameLower.includes('starter')) {
@@ -205,18 +300,18 @@ const CreateTenant = () => {
         }
       }
 
-      // 3. Find the profile object that matches the target name
+      // Find the profile object that matches the target name
       let matchingProfile = null;
-      if (targetProfileName) {
+      if (targetProfileName && profiles.length > 0) {
         matchingProfile = profiles.find(p => p.name === targetProfileName);
       }
       
-      // 4. Extra Fallback: Try to find a profile that contains the plan name
-      if (!matchingProfile && selectedZohoTenant.plan_name) {
+      // Extra Fallback: Try to find a profile that contains the plan name directly
+      if (!matchingProfile && selectedZohoTenant.plan_name && profiles.length > 0) {
          matchingProfile = profiles.find(p => p.name.toLowerCase().includes(selectedZohoTenant.plan_name.toLowerCase()));
       }
       
-      // 4. Fallback to first profile if still no match
+      // Final Fallback: Use the first available profile
       const profileId = matchingProfile ? matchingProfile.id.id : (profiles.length > 0 ? profiles[0].id.id : '');
 
       setFormData(prev => ({
@@ -437,7 +532,19 @@ const CreateTenant = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium leading-6 text-slate-900">Assign Task Templates</label>
+              <div className="flex justify-between items-center">
+                <label className="block text-sm font-medium leading-6 text-slate-900">Assign Task Templates</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allTemplateIds = templates.map(t => t.id.toString());
+                    setFormData({ ...formData, task_template_ids: allTemplateIds });
+                  }}
+                  className="text-xs font-medium text-blue-600 hover:text-blue-500"
+                >
+                  Select All
+                </button>
+              </div>
               <select 
                 name="task_template_ids"
                 className="mt-2 block w-full rounded-md border-0 py-3 pl-3 pr-10 text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-primary text-base sm:leading-6"

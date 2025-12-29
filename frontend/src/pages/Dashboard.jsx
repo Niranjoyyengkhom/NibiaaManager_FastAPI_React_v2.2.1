@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import CreateUsecaseModal from '../components/CreateUsecaseModal';
 import UserManagementSection from '../components/UserManagementSection';
 import ProjectManagementSection from '../components/ProjectManagementSection';
 import TaskTemplateSection from '../components/TaskTemplateSection';
@@ -45,7 +44,6 @@ const Dashboard = () => {
   const [projects, setProjects] = useState([]);
   const [usersList, setUsersList] = useState([]);
   const [zohoTenants, setZohoTenants] = useState([]);
-  const [showUsecaseModal, setShowUsecaseModal] = useState(false);
   const [activeTab, setActiveTab] = useState('tenants');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -119,39 +117,7 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="sm:flex sm:items-center sm:justify-between">
-        <h2 className="text-2xl font-bold leading-7 text-slate-900 sm:truncate sm:text-3xl sm:tracking-tight">
-          Dashboard
-        </h2>
-        <div className="mt-4 flex sm:ml-4 sm:mt-0 gap-3">
-          {user.roles && user.roles.some(r => ['admin', 'co_admin'].includes(r)) && (
-            <button 
-              className="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
-              onClick={() => setShowUsecaseModal(true)}
-            >
-              <Plus className="-ml-0.5 mr-1.5 h-5 w-5 text-slate-500" aria-hidden="true" />
-              Create Usecase
-            </button>
-          )}
-          {user.roles && user.roles.some(r => ['admin', 'co_admin', 'project_manager'].includes(r)) && (
-            <Link 
-              to="/create-tenant" 
-              className="inline-flex items-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <Plus className="-ml-0.5 mr-1.5 h-5 w-5" aria-hidden="true" />
-              Create Tenant
-            </Link>
-          )}
-        </div>
-      </div>
-
-      <CreateUsecaseModal 
-        show={showUsecaseModal} 
-        onClose={() => setShowUsecaseModal(false)} 
-        onSuccess={() => {}} 
-      />
-
+    <div className="space-y-2">
       <div className="border-b border-slate-200">
         <nav className="-mb-px flex space-x-8 overflow-x-auto" aria-label="Tabs">
           <TabButton active={activeTab === 'tenants'} onClick={() => setActiveTab('tenants')}>Tenants</TabButton>
@@ -188,14 +154,25 @@ const Dashboard = () => {
             <h3 className="text-base font-semibold leading-6 text-slate-900">
               Tenants Overview <span className="ml-2 inline-flex items-center rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-blue-700/10">{tenants.length}</span>
             </h3>
-            <button 
-              className="inline-flex items-center rounded bg-white px-2 py-1 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
-              onClick={() => { fetchTenants(); fetchProjects(); fetchZohoTenants(); }} 
-              title="Refresh List"
-            >
-              <RefreshCw className="h-4 w-4 mr-1" />
-              Refresh
-            </button>
+            <div className="flex gap-2">
+              {user.roles && user.roles.some(r => ['admin', 'co_admin', 'project_manager'].includes(r)) && (
+                <Link 
+                  to="/create-tenant" 
+                  className="inline-flex items-center rounded bg-primary px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <Plus className="-ml-0.5 mr-1.5 h-4 w-4" aria-hidden="true" />
+                  Create Tenant
+                </Link>
+              )}
+              <button 
+                className="inline-flex items-center rounded bg-white px-2 py-1 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
+                onClick={() => { fetchTenants(); fetchProjects(); fetchZohoTenants(); }} 
+                title="Refresh List"
+              >
+                <RefreshCw className="h-4 w-4 mr-1" />
+                Refresh
+              </button>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-300">
@@ -343,7 +320,7 @@ const Dashboard = () => {
       {activeTab === 'templates' && <TaskTemplateSection />}
       {activeTab === 'stats' && <StatisticsSection />}
       {activeTab === 'profiles' && <TenantProfilesSection />}
-      {activeTab === 'zoho' && ['admin', 'co_admin', 'project_manager'].includes(user.role) && <ZohoSubscriptions />}
+      {activeTab === 'zoho' && user.roles && user.roles.some(r => ['admin', 'co_admin', 'project_manager'].includes(r)) && <ZohoSubscriptions />}
       {activeTab === 'usecase-mapping' && <UsecaseMappingSection />}
       {activeTab === 'plan-mapping' && <PlanMappingSection />}
 

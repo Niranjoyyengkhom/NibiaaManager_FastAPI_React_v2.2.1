@@ -4,7 +4,7 @@ from datetime import datetime
 
 class UserBase(BaseModel):
     email: str
-    role: str = "user" # Kept for backward compatibility, stores comma-separated roles
+    role: str = "technical_manager" # Kept for backward compatibility, stores comma-separated roles
 
 class UserCreate(UserBase):
     tenant_id: Optional[str] = None
@@ -135,6 +135,16 @@ class ProjectBase(BaseModel):
 class ProjectCreate(ProjectBase):
     pass
 
+class ProjectUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    technical_manager_id: Optional[int] = None
+    project_manager_id: Optional[int] = None
+    customer_email: Optional[str] = None
+    status: Optional[str] = None
+    usecase: Optional[str] = None
+    plan: Optional[str] = None
+
 class Project(ProjectBase):
     id: int
     created_at: Optional[datetime] = None
@@ -158,6 +168,11 @@ class Usecase(UsecaseBase):
     class Config:
         from_attributes = True
 
+class UsecaseUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    zoho_prefix: Optional[str] = None
+
 # Task Template Schemas
 class TaskTemplateBase(BaseModel):
     title: str
@@ -172,6 +187,11 @@ class TaskTemplate(TaskTemplateBase):
     
     class Config:
         from_attributes = True
+
+class TaskTemplateUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    criticality: Optional[str] = None
 
 # Env Schema
 class EnvVar(BaseModel):
@@ -217,6 +237,10 @@ class PlanProfileMapping(PlanProfileMappingBase):
 
     class Config:
         from_attributes = True
+
+class PlanProfileMappingUpdate(BaseModel):
+    zoho_plan_keyword: Optional[str] = None
+    tb_profile_name: Optional[str] = None
 
 class ThingsboardProfileBase(BaseModel):
     tb_profile_id: str

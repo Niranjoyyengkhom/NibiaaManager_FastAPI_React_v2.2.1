@@ -8,7 +8,7 @@ const UserManagementSection = () => {
   const [tenants, setTenants] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [newUser, setNewUser] = useState({ email: '', roles: ['user'], tenant_id: '' });
+  const [newUser, setNewUser] = useState({ email: '', roles: ['technical_manager'], tenant_id: '' });
   const [error, setError] = useState('');
   const [assignTenantData, setAssignTenantData] = useState({ userId: null, tenantId: '' });
   const [editingUser, setEditingUser] = useState(null);
@@ -68,7 +68,7 @@ const UserManagementSection = () => {
       if (!payload.tenant_id) delete payload.tenant_id; // Remove if empty
       
       await api.post('/users/', payload);
-      setNewUser({ email: '', roles: ['user'], tenant_id: '' });
+      setNewUser({ email: '', roles: ['technical_manager'], tenant_id: '' });
       fetchUsers();
     } catch (err) {
       console.error("Failed to create user", err);
@@ -149,7 +149,7 @@ const UserManagementSection = () => {
               <div>
                 <label className="block text-sm font-medium text-slate-900 mb-1">Roles</label>
                 <div className="flex flex-wrap gap-3 mt-2">
-                  {['user', 'project_manager', 'technical_manager', 'co_admin', 'admin'].map(role => {
+                  {['project_manager', 'technical_manager', 'co_admin', 'admin'].map(role => {
                     if (role === 'admin' && !user.roles.includes('admin')) return null; // Only admin can assign admin
                     return (
                       <label key={role} className="inline-flex items-center">
@@ -213,7 +213,7 @@ const UserManagementSection = () => {
                       {editingUser === u.id ? (
                         <div className="flex flex-col gap-2 min-w-[200px]">
                           <div className="flex flex-wrap gap-2">
-                            {['user', 'project_manager', 'technical_manager', 'co_admin', 'admin'].map(role => {
+                            {['project_manager', 'technical_manager', 'co_admin', 'admin'].map(role => {
                                if (role === 'admin' && !user.roles.includes('admin')) return null;
                                return (
                                 <label key={role} className="inline-flex items-center">

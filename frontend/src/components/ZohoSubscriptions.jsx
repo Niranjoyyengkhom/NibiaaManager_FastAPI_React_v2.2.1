@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Search, Download, RefreshCw, Package, AlertCircle, Loader2, DollarSign, CreditCard, TrendingUp, Calendar, CheckCircle, XCircle, Clock, ChevronLeft, ChevronRight, User } from 'lucide-react';
 import { getApiUrl } from '../config';
 
 const ZohoSubscriptions = () => {
+  const navigate = useNavigate();
   const [subscriptions, setSubscriptions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -46,12 +48,16 @@ const ZohoSubscriptions = () => {
     }
   };
 
-  const handleProvisionClick = (subId) => {
-    setSelectedSubscriptionId(subId);
-    setSelectedManagerId('');
-    setShowProvisionModal(true);
+  const handleProvisionClick = (sub) => {
+    // Navigate to Create Tenant page with pre-filled data
+    navigate('/create-tenant', { 
+      state: { 
+        zohoSubscription: sub 
+      } 
+    });
   };
 
+  /*
   const confirmProvision = async () => {
     if (!selectedManagerId) {
       alert("Please select a Technical Manager");
@@ -99,6 +105,7 @@ const ZohoSubscriptions = () => {
       setProvisioning(prev => ({ ...prev, [subscriptionId]: false }));
     }
   };
+  */
 
   // Fetch subscriptions from Zoho Billing API via Backend Proxy
   const fetchSubscriptions = async () => {
@@ -151,79 +158,6 @@ const ZohoSubscriptions = () => {
     fetchSubscriptions();
     fetchTechnicalManagers();
   }, []);
-
-  // Demo data
-  const loadDemoData = () => {
-    const demoData = [
-      {
-        customer_id: "2328557000004090037",
-        customer_name: "Nibiaa",
-        email: "rajjit@nibiaa.com",
-        phone: "",
-        mobile_phone: "7005622242",
-        plan_name: "Basic",
-        plan_code: "ETS-BAS-01",
-        name: "Equipment Tracking Solutions-Basic",
-        sub_total: 2.00,
-        current_term_starts_at: "2025-12-23",
-        current_term_ends_at: "2026-01-02",
-        interval: 1,
-        interval_unit: "months",
-        auto_collect: true,
-        currency_code: "INR",
-        currency_symbol: "Rs.",
-        subscription_id: "2328557000004090035",
-        subscription_number: "EQT-00001",
-        is_metered_billing: false,
-        created_at: "2025-12-23",
-        activated_at: "2026-01-02",
-        status: "cancelledbycustomer",
-        amount: 2.36,
-        location_name: "Head Office",
-        cancelled_at: "2025-12-23",
-        created_time: "2025-12-23T16:14:45+0530",
-        updated_time: "2025-12-23T16:43:30+0530",
-        payment_terms: 0,
-        payment_terms_label: "Due on Receipt",
-        created_by: "rajjit@nibiaa.com"
-      },
-      {
-        customer_id: "2328557000001206051",
-        customer_name: "Nibiaa",
-        email: "hickson.laimayum@gmail.com",
-        phone: "",
-        mobile_phone: "9774433893",
-        plan_name: "test",
-        plan_code: "T_001",
-        name: "Smart Restroom Solution Pricing Plan-test",
-        sub_total: 10.00,
-        current_term_starts_at: "2025-06-20",
-        current_term_ends_at: "2025-07-20",
-        interval: 1,
-        interval_unit: "months",
-        auto_collect: false,
-        currency_code: "INR",
-        currency_symbol: "Rs.",
-        subscription_id: "2328557000001206049",
-        subscription_number: "SUB-00001",
-        is_metered_billing: false,
-        created_at: "2025-06-20",
-        activated_at: "2025-06-20",
-        status: "cancelledbycustomer",
-        amount: 10.00,
-        last_billing_at: "2025-06-20",
-        location_name: "Head Office",
-        cancelled_at: "2025-06-20",
-        created_time: "2025-06-20T14:42:50+0530",
-        updated_time: "2025-06-20T15:37:34+0530",
-        payment_terms: 0,
-        payment_terms_label: "Due on Receipt",
-        created_by: "hickson.laimayum@gmail.com"
-      }
-    ];
-    
-    setSubscriptions(demoData);
-  };
 
   // Filter subscriptions
   const filteredSubscriptions = subscriptions.filter(sub => {
@@ -607,14 +541,6 @@ const ZohoSubscriptions = () => {
                   </>
                 )}
               </button>
-
-              <button
-                onClick={loadDemoData}
-                disabled={loading}
-                className="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:opacity-50"
-              >
-                Load Demo Data
-              </button>
             </div>
           </div>
         </div>
@@ -698,7 +624,7 @@ const ZohoSubscriptions = () => {
                         ) : (
                         <button 
                           className="inline-flex justify-center items-center rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-blue-600 shadow-sm ring-1 ring-inset ring-blue-600/30 hover:bg-blue-50 disabled:opacity-50"
-                          onClick={() => handleProvisionClick(sub.subscription_id)}
+                          onClick={() => handleProvisionClick(sub)}
                           disabled={provisioning[sub.subscription_id]}
                         >
                           {provisioning[sub.subscription_id] ? (

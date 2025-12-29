@@ -8,7 +8,7 @@ const UserManagement = () => {
   const [tenants, setTenants] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [newUser, setNewUser] = useState({ email: '', role: 'user', tenant_id: '' });
+  const [newUser, setNewUser] = useState({ email: '', role: 'technical_manager', tenant_id: '' });
   const [error, setError] = useState('');
   const [assignTenantData, setAssignTenantData] = useState({ userId: null, tenantId: '' });
 
